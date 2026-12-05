@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="theme-color" content="#0b7285">
+<meta name="apple-mobile-web-app-title" content="KW Shoulder">
+<title>Know What You Deal With in the Shoulder</title>
+<style>
+:root{--bg:#f4f6f8;--card:#fff;--tx:#17202a;--mut:#66727f;--ac:#0b7285;--ln:#dde3e8}
+@media (prefers-color-scheme:dark){:root{--bg:#10151a;--card:#1a222a;--tx:#e8edf2;--mut:#9aa7b4;--ac:#3bc9db;--ln:#2b3641}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.5 system-ui,Tahoma,sans-serif}
+header,main{max-width:760px;margin:auto;padding:12px 16px}
+h1{font-size:1.2rem;color:var(--ac);margin:4px 0;direction:ltr;text-align:center}
+.mut{color:var(--mut);font-size:.85rem}
+nav{display:flex;gap:6px;overflow-x:auto;padding:8px 0}
+button,select,input{font:inherit;border:1px solid var(--ln);background:var(--card);color:var(--tx);border-radius:10px;padding:8px 12px}
+button{cursor:pointer;white-space:nowrap}
+button[aria-pressed=true]{background:var(--ac);color:var(--bg);border-color:var(--ac)}
+.row{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
+input{flex:1;min-width:160px}
+article{background:var(--card);border:1px solid var(--ln);border-radius:12px;padding:12px;margin:10px 0}
+article h2{font-size:1rem;margin:0 0 4px;direction:ltr;text-align:left}
+.en{direction:ltr;text-align:left}
+.tag{display:inline-block;background:var(--ac);color:var(--bg);border-radius:6px;padding:0 7px;font-size:.75rem;margin-inline-end:4px}
+a{color:var(--ac)}
+pre{white-space:pre-wrap;font:inherit;font-size:.9rem;direction:ltr;text-align:left}
+</style>
+</head>
+<body>
+<header>
+<h1>Know What You Deal With in the Shoulder</h1>
+<div class="mut">Shoulder injury and rehabilitation research. Updates once a day when you open the app.</div>
+<nav id="tabs"></nav>
+<div class="row">
+<input id="q" placeholder="Search titles">
+<select id="type"><option value="">All types</option><option value="Guideline">Guidelines / Consensus</option><option value="Systematic">Systematic review / Meta-analysis</option><option value="RCT">RCT</option><option value="saved">Saved</option></select>
+<button id="refresh">Update now</button>
+</div>
+<div class="mut" id="status" aria-live="polite"></div>
+</header>
+<main id="list"></main>
+<script>
+const API='https://eutils.ncbi.nlm.nih.gov/entrez/eutils/';
+const SH='(shoulder[tiab] OR "rotator cuff"[tiab] OR glenohumeral[tiab] OR scapula*[tiab])';
+const INJ='(injur*[tiab] OR pain[tiab] OR rehabilitation[tiab] OR prevention[tiab])';
+const PT='("physical therapy"[tiab] OR physiotherapy[tiab] OR rehabilitation[tiab] OR exercise[tiab] OR "manual therapy"[tiab])';
+const TOS='"thoracic outlet syndrome"[tiab]';
+const NERVE='("suprascapular nerve"[tiab] OR "axillary nerve"[tiab] OR "long thoracic nerve"[tiab] OR "quadrilateral space"[tiab] OR "spinal accessory nerve"[tiab]) AND (entrapment[tiab] OR neuropathy[tiab] OR compression[tiab] OR palsy[tiab])';
+const CATS=[
+['swim','Swimming',`${SH} AND (swimmer*[tiab] OR swimming[tiab]) AND ${INJ}`],
+['hand','Handball',`${SH} AND handball[tiab] AND ${INJ}`],
+['base','Baseball',`${SH} AND (baseball[tiab] OR pitcher*[tiab]) AND ${INJ}`],
+['tos','TOS',TOS],
+['nerve','Nerve entrapment',NERVE],
+['pt','Physiotherapy',`${SH} AND ${PT} AND (athlete*[tiab] OR sport*[tiab])`],
+['guide','Guidelines',`(${SH} OR ${TOS}) AND (guideline[pt] OR "practice guideline"[pt] OR "consensus development conference"[pt] OR guideline*[ti] OR consensus[ti])`]
+];
+const KEY='kw-shoulder-v1',DAY=864e5;
+let db={items:{},last:{},saved:{}};
+try{db=Object.assign(db,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
+let cur='swim',busy=false;
+const $=id=>document.getElementById(id);
+function save(){try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}}
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+async function request(url){
+  for(let n=0;;n++){
+    await wait(400+n*1500);
+    const c=new AbortController(),t=setTimeout(()=>c.abort(),20000);
+    try{
+      const r=await fetch(url,{signal:c.signal});
+      if(!r.ok)throw new Error('HTTP '+r.status);
+      const body=await r.text();
+      return {text:async()=>body,json:async()=>JSON.parse(body)};
+    }catch(e){if(n>=1)throw e}
+    finally{clearTimeout(t)}
+  }
+}
+const get=(path,params)=>request(API+path+'?'+new URLSearchParams(Object.assign({db:'pubmed',tool:'kw_shoulder'},params)));
+// Backup source (Europe PMC), used when PubMed cannot be reached.
+const EPMC='https://www.ebi.ac.uk/europepmc/webservices/rest/search?';
+const any=(...w)=>'('+w.map(x=>'TITLE_ABS:"'+x+'"').join(' OR ')+')';
+const ESH=any('shoulder','rotator cuff','glenohumeral','scapula','scapular');
+const EINJ=any('injury','injuries','pain','rehabilitation','prevention');
+const ETOS=any('thoracic outlet syndrome');
+const ALT={
+swim:ESH+' AND '+any('swimmer','swimmers','swimming')+' AND '+EINJ,
+hand:ESH+' AND '+any('handball')+' AND '+EINJ,
+base:ESH+' AND '+any('baseball','pitcher','pitchers')+' AND '+EINJ,
+tos:ETOS,
+nerve:any('suprascapular nerve','axillary nerve','long thoracic nerve','quadrilateral space','spinal accessory nerve')+' AND '+any('entrapment','neuropathy','compression','palsy'),
+pt:ESH+' AND '+any('physical therapy','physiotherapy','rehabilitation','exercise','manual therapy')+' AND '+any('athlete','athletes','sport','sports'),
+guide:'('+ESH+' OR '+ETOS+') AND (TITLE:guideline OR TITLE:guidelines OR TITLE:consensus OR PUB_TYPE:"practice guideline")'
+};
+const epmc=async(query,size)=>(await(await request(EPMC+new URLSearchParams({query,format:'json',resultType:'core',pageSize:size}))).json()).resultList.result;
+const clean=h=>new DOMParser().parseFromString(h||'','text/html').body.textContent;
+function kind(types,title){
+  const t=types.join(' ')+' '+title;
+  if(/guideline|consensus/i.test(t))return 'Guideline';
+  if(/systematic review|meta-analysis/i.test(t))return 'Systematic';
+  if(/randomi[sz]ed controlled trial/i.test(t))return 'RCT';
+  return '';
+}
+async function fromPubMed(id,known){
+  const term=CATS.find(c=>c[0]===id)[2];
+  const s=await(await get('esearch.fcgi',{term,retmode:'json',retmax:60,sort:'pub_date'})).json();
+  if(!s.esearchresult||!s.esearchresult.idlist)throw new Error('unexpected response');
+  const fresh=s.esearchresult.idlist.filter(i=>!known.has(i));
+  if(!fresh.length)return [];
+  const j=await(await get('esummary.fcgi',{id:fresh.join(','),retmode:'json'})).json();
+  return fresh.map(i=>j.result&&j.result[i]).filter(Boolean).map(d=>({id:d.uid,title:d.title,journal:d.source,date:d.pubdate,sort:d.sortpubdate||'',type:kind(d.pubtype||[],d.title)}));
+}
+async function fromEuropePMC(id,known){
+  const res=await epmc('('+ALT[id]+') AND SRC:MED sort_date:y',60);
+  return res.filter(d=>d.pmid&&!known.has(d.pmid)).map(d=>({id:d.pmid,title:clean(d.title),journal:(d.journalInfo&&d.journalInfo.journal&&d.journalInfo.journal.title)||'',date:d.firstPublicationDate||'',sort:(d.firstPublicationDate||'').replace(/-/g,'/'),type:kind((d.pubTypeList&&d.pubTypeList.pubType)||[],d.title)}));
+}
+async function update(id){
+  const old=db.items[id]||[],first=!db.last[id],known=new Set(old.map(x=>x.id));
+  let added;
+  try{added=await fromPubMed(id,known)}
+  catch(e1){
+    try{added=await fromEuropePMC(id,known)}
+    catch(e2){throw new Error('PubMed: '+e1.message+' | Europe PMC: '+e2.message)}
+  }
+  old.forEach(x=>{if(Date.now()-(x.seenAt||Date.now())>3*DAY)x.isNew=false});
+  added.forEach(x=>{x.seenAt=Date.now();x.isNew=!first});
+  db.items[id]=added.concat(old).sort((a,b)=>b.sort.localeCompare(a.sort)).slice(0,200);
+  db.last[id]=Date.now();
+  save();
+}
+async function refresh(force){
+  if(busy)return;busy=true;
+  let failed=0,why='';
+  for(const c of CATS){
+    if(!force&&Date.now()-(db.last[c[0]]||0)<DAY)continue;
+    $('status').textContent='Updating: '+c[1];
+    try{await update(c[0])}catch(e){failed++;why=e.message}
+    // If the first sections all fail, the connection itself is blocked: stop early.
+    if(failed>=2&&why)  {render();break}
+    render();
+  }
+  busy=false;
+  const t=db.last[cur];
+  $('status').textContent=(failed?'Could not load data ('+why+'). Open this file directly in Chrome or Safari, not in an in-app preview, and check your internet, VPN or ad blocker. ':'')+(t?'This section was last updated: '+new Date(t).toLocaleString('en-GB'):'');
+}
+function el(tag,text,cls){const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;return e}
+function render(){
+  $('tabs').replaceChildren(...CATS.map(c=>{
+    const n=(db.items[c[0]]||[]).filter(x=>x.isNew).length;
+    const b=el('button',c[1]+(n?' ('+n+' new)':''));b.setAttribute('aria-pressed',c[0]===cur);
+    b.onclick=()=>{cur=c[0];render()};return b}));
+  const f=$('type').value,q=$('q').value.trim().toLowerCase();
+  let list=f==='saved'?Object.values(db.saved):(db.items[cur]||[]).filter(x=>!f||x.type===f);
+  list=list.filter(x=>x.title.toLowerCase().includes(q));
+  $('list').replaceChildren(...list.map(card));
+  const direct=el('a','Open this section\u2019s search directly on PubMed');
+  direct.href='https://pubmed.ncbi.nlm.nih.gov/?sort=date&term='+encodeURIComponent(CATS.find(c=>c[0]===cur)[2]);
+  direct.target='_blank';direct.rel='noopener';
+  if(f!=='saved')$('list').prepend(direct);
+  if(!list.length)$('list').append(el('p','No results to show yet.','mut'));
+}
+function card(x){
+  const a=el('article');
+  if(x.isNew)a.append(el('span','New','tag'));
+  if(x.type)a.append(el('span',x.type,'tag'));
+  a.append(el('h2',x.title),el('div',x.journal+' · '+x.date,'mut en'));
+  const row=el('div','','row'),link=el('a','Open in PubMed');
+  link.href='https://pubmed.ncbi.nlm.nih.gov/'+encodeURIComponent(x.id)+'/';link.target='_blank';link.rel='noopener';
+  const ab=el('button','Abstract'),sv=el('button',db.saved[x.id]?'Unsave':'Save'),pre=el('pre');
+  ab.onclick=async()=>{
+    if(pre.textContent){pre.textContent='';return}
+    pre.textContent='Loading...';
+    try{
+      const xml=new DOMParser().parseFromString(await(await get('efetch.fcgi',{id:x.id,retmode:'xml'})).text(),'text/xml');
+      pre.textContent=[...xml.querySelectorAll('AbstractText')].map(n=>(n.getAttribute('Label')?n.getAttribute('Label')+': ':'')+n.textContent).join('\n\n')||'No abstract available.';
+    }catch(e){
+      try{const d=(await epmc('EXT_ID:'+x.id+' AND SRC:MED',1))[0];pre.textContent=clean(d&&d.abstractText)||'No abstract available.'}
+      catch(e2){pre.textContent='Could not load the abstract.'}
+    }
+  };
+  sv.onclick=()=>{if(db.saved[x.id])delete db.saved[x.id];else db.saved[x.id]=x;save();render()};
+  row.append(ab,sv,link);a.append(row,pre);return a;
+}
+$('q').oninput=render;$('type').onchange=render;$('refresh').onclick=()=>refresh(true);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh(false)});
+setInterval(()=>refresh(false),36e5);
+render();refresh(false);
+</script>
+<script>if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js');</script>
+</body>
+</html>
