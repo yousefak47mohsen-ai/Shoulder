@@ -33,7 +33,7 @@ pre{white-space:pre-wrap;font:inherit;font-size:.9rem;direction:ltr;text-align:l
 <body>
 <header>
 <h1>Know What You Deal With in the Shoulder</h1>
-<div class="mut">Shoulder injury and rehabilitation research. Updates once a day when you open the app.</div>
+<div class="mut">Shoulder injury and rehabilitation research from PubMed, OpenAlex (indexes Elsevier/ScienceDirect, Springer, Wiley, Taylor &amp; Francis, SAGE and more) and Europe PMC. Updates once a day when you open the app.</div>
 <nav id="tabs"></nav>
 <div class="row">
 <input id="q" placeholder="Search titles">
@@ -95,6 +95,19 @@ nerve:any('suprascapular nerve','axillary nerve','long thoracic nerve','quadrila
 pt:ESH+' AND '+any('physical therapy','physiotherapy','rehabilitation','exercise','manual therapy')+' AND '+any('athlete','athletes','sport','sports'),
 guide:'('+ESH+' OR '+ETOS+') AND (TITLE:guideline OR TITLE:guidelines OR TITLE:consensus OR PUB_TYPE:"practice guideline")'
 };
+const HUM={swim:'shoulder swimmer injury',hand:'shoulder handball injury',base:'shoulder baseball pitcher injury',tos:'thoracic outlet syndrome',nerve:'shoulder suprascapular axillary nerve entrapment',pt:'shoulder physiotherapy athletes rehabilitation',guide:'shoulder guideline consensus'};
+const OS='("shoulder" OR "rotator cuff" OR "glenohumeral" OR "scapular")',OI='(injury OR injuries OR pain OR rehabilitation OR prevention)';
+const OAQ={
+swim:OS+' AND (swimmer OR swimmers OR swimming) AND '+OI,
+hand:OS+' AND handball AND '+OI,
+base:OS+' AND (baseball OR pitcher OR pitchers) AND '+OI,
+tos:'"thoracic outlet syndrome"',
+nerve:'("suprascapular nerve" OR "axillary nerve" OR "long thoracic nerve" OR "quadrilateral space" OR "spinal accessory nerve") AND (entrapment OR neuropathy OR compression OR palsy)',
+pt:OS+' AND ("physical therapy" OR physiotherapy OR rehabilitation OR exercise OR "manual therapy") AND (athlete OR athletes OR sport OR sports)',
+guide:'('+OS+' OR "thoracic outlet syndrome") AND (guideline OR guidelines OR consensus)'
+};
+const OA='https://api.openalex.org/works';
+const nd=x=>(x||'').replace(/^https?:\/\/(dx\.)?doi\.org\//i,'').toLowerCase();
 const epmc=async(query,size)=>(await(await request(EPMC+new URLSearchParams({query,format:'json',resultType:'core',pageSize:size}))).json()).resultList.result;
 const clean=h=>new DOMParser().parseFromString(h||'','text/html').body.textContent;
 function kind(types,title){
@@ -111,20 +124,42 @@ async function fromPubMed(id,known){
   const fresh=s.esearchresult.idlist.filter(i=>!known.has(i));
   if(!fresh.length)return [];
   const j=await(await get('esummary.fcgi',{id:fresh.join(','),retmode:'json'})).json();
-  return fresh.map(i=>j.result&&j.result[i]).filter(Boolean).map(d=>({id:d.uid,title:d.title,journal:d.source,date:d.pubdate,sort:d.sortpubdate||'',type:kind(d.pubtype||[],d.title)}));
+  return fresh.map(i=>j.result&&j.result[i]).filter(Boolean).map(d=>({id:d.uid,src:'PubMed',doi:nd(((d.articleids||[]).find(a=>a.idtype==='doi')||{}).value),title:d.title,journal:d.source,date:d.pubdate,sort:d.sortpubdate||'',type:kind(d.pubtype||[],d.title)}));
 }
 async function fromEuropePMC(id,known){
   const res=await epmc('('+ALT[id]+') AND SRC:MED sort_date:y',60);
-  return res.filter(d=>d.pmid&&!known.has(d.pmid)).map(d=>({id:d.pmid,title:clean(d.title),journal:(d.journalInfo&&d.journalInfo.journal&&d.journalInfo.journal.title)||'',date:d.firstPublicationDate||'',sort:(d.firstPublicationDate||'').replace(/-/g,'/'),type:kind((d.pubTypeList&&d.pubTypeList.pubType)||[],d.title)}));
+  return res.filter(d=>d.pmid&&!known.has(d.pmid)).map(d=>({id:d.pmid,src:'Europe PMC',doi:nd(d.doi),title:clean(d.title),journal:(d.journalInfo&&d.journalInfo.journal&&d.journalInfo.journal.title)||'',date:d.firstPublicationDate||'',sort:(d.firstPublicationDate||'').replace(/-/g,'/'),type:kind((d.pubTypeList&&d.pubTypeList.pubType)||[],d.title)}));
+}
+async function fromOpenAlex(id,known,dois){
+  const from=new Date(Date.now()-3*365*DAY).toISOString().slice(0,10);
+  const j=await(await request(OA+'?'+new URLSearchParams({search:OAQ[id],filter:'from_publication_date:'+from+',type:article|review',sort:'publication_date:desc','per-page':'50',select:'id,doi,display_name,publication_date,primary_location,type,open_access'}))).json();
+  if(!j.results)throw new Error('unexpected response');
+  return j.results.map(d=>({id:(d.id||'').split('/').pop(),src:'OpenAlex',doi:nd(d.doi),title:clean(d.display_name),journal:(d.primary_location&&d.primary_location.source&&d.primary_location.source.display_name)||'',date:d.publication_date||'',sort:(d.publication_date||'').replace(/-/g,'/'),type:kind([d.type||''],d.display_name||''),oa:(d.open_access&&d.open_access.is_oa&&d.open_access.oa_url)||''}))
+    .filter(x=>x.id&&x.title&&!known.has(x.id)&&!(x.doi&&dois.has(x.doi)));
+}
+// Legal free full-text links (author manuscripts, repositories, open-access journals) via OpenAlex.
+async function addAccess(items){
+  const need=items.filter(x=>x.doi&&x.oa===undefined);
+  for(let i=0;i<need.length;i+=50){
+    const part=need.slice(i,i+50);
+    const j=await(await request(OA+'?'+new URLSearchParams({filter:'doi:'+part.map(x=>'https://doi.org/'+x.doi).join('|'),'per-page':'50',select:'doi,open_access'}))).json();
+    const m={};(j.results||[]).forEach(d=>{m[nd(d.doi)]=(d.open_access&&d.open_access.is_oa&&d.open_access.oa_url)||''});
+    part.forEach(x=>{x.oa=m[x.doi]||''});
+  }
 }
 async function update(id){
-  const old=db.items[id]||[],first=!db.last[id],known=new Set(old.map(x=>x.id));
-  let added;
-  try{added=await fromPubMed(id,known)}
+  const old=db.items[id]||[],first=!db.last[id];
+  const known=new Set(old.map(x=>x.id)),dois=new Set(old.map(x=>x.doi).filter(Boolean));
+  let added=[],errs=[],ok=0;
+  try{added=await fromPubMed(id,known);ok++}
   catch(e1){
-    try{added=await fromEuropePMC(id,known)}
-    catch(e2){throw new Error('PubMed: '+e1.message+' | Europe PMC: '+e2.message)}
+    errs.push('PubMed: '+e1.message);
+    try{added=await fromEuropePMC(id,known);ok++}catch(e2){errs.push('Europe PMC: '+e2.message)}
   }
+  added.forEach(x=>x.doi&&dois.add(x.doi));
+  try{added=added.concat(await fromOpenAlex(id,known,dois));ok++}catch(e3){errs.push('OpenAlex: '+e3.message)}
+  if(!ok)throw new Error(errs.join(' | '));
+  try{await addAccess(added.concat(old))}catch(e){}
   old.forEach(x=>{if(Date.now()-(x.seenAt||Date.now())>3*DAY)x.isNew=false});
   added.forEach(x=>{x.seenAt=Date.now();x.isNew=!first});
   db.items[id]=added.concat(old).sort((a,b)=>b.sort.localeCompare(a.sort)).slice(0,200);
@@ -159,20 +194,33 @@ function render(){
   const direct=el('a','Open this section\u2019s search directly on PubMed');
   direct.href='https://pubmed.ncbi.nlm.nih.gov/?sort=date&term='+encodeURIComponent(CATS.find(c=>c[0]===cur)[2]);
   direct.target='_blank';direct.rel='noopener';
-  if(f!=='saved')$('list').prepend(direct);
+  const q2=encodeURIComponent(HUM[cur]),links=el('div','Also search: ','mut');
+  [['Google Scholar','https://scholar.google.com/scholar?scisbd=1&q='+q2],['ScienceDirect','https://www.sciencedirect.com/search?qs='+q2],['Semantic Scholar','https://www.semanticscholar.org/search?sort=pub-date&q='+q2],['Europe PMC','https://europepmc.org/search?query='+q2]].forEach(([t,u],i)=>{
+    const l=el('a',t);l.href=u;l.target='_blank';l.rel='noopener';links.append(i?' · ':'',l)});
+  if(f!=='saved')$('list').prepend(direct,links);
   if(!list.length)$('list').append(el('p','No results to show yet.','mut'));
 }
 function card(x){
   const a=el('article');
   if(x.isNew)a.append(el('span','New','tag'));
   if(x.type)a.append(el('span',x.type,'tag'));
+  a.append(el('span',x.src||'PubMed','tag'));
+  if(x.oa)a.append(el('span','Free full text','tag'));
   a.append(el('h2',x.title),el('div',x.journal+' · '+x.date,'mut en'));
-  const row=el('div','','row'),link=el('a','Open in PubMed');
-  link.href='https://pubmed.ncbi.nlm.nih.gov/'+encodeURIComponent(x.id)+'/';link.target='_blank';link.rel='noopener';
+  const isPM=/^\d+$/.test(x.id),row=el('div','','row'),link=el('a',isPM?'Open in PubMed':'Open article');
+  link.href=isPM?'https://pubmed.ncbi.nlm.nih.gov/'+x.id+'/':(x.doi?'https://doi.org/'+x.doi:'https://openalex.org/'+encodeURIComponent(x.id));link.target='_blank';link.rel='noopener';
   const ab=el('button','Abstract'),sv=el('button',db.saved[x.id]?'Unsave':'Save'),pre=el('pre');
   ab.onclick=async()=>{
     if(pre.textContent){pre.textContent='';return}
     pre.textContent='Loading...';
+    if(!isPM){
+      try{
+        const d=await(await request(OA+'/'+encodeURIComponent(x.id)+'?select=abstract_inverted_index')).json(),w=[];
+        Object.entries(d.abstract_inverted_index||{}).forEach(([k,v])=>v.forEach(i=>w[i]=k));
+        pre.textContent=w.join(' ')||'No abstract available. Open the article page.';
+      }catch(e){pre.textContent='Could not load the abstract.'}
+      return;
+    }
     try{
       const xml=new DOMParser().parseFromString(await(await get('efetch.fcgi',{id:x.id,retmode:'xml'})).text(),'text/xml');
       pre.textContent=[...xml.querySelectorAll('AbstractText')].map(n=>(n.getAttribute('Label')?n.getAttribute('Label')+': ':'')+n.textContent).join('\n\n')||'No abstract available.';
@@ -182,7 +230,14 @@ function card(x){
     }
   };
   sv.onclick=()=>{if(db.saved[x.id])delete db.saved[x.id];else db.saved[x.id]=x;save();render()};
-  row.append(ab,sv,link);a.append(row,pre);return a;
+  row.append(ab,sv,link);
+  if(x.oa){const f=el('a','Free full text');f.href=x.oa;f.target='_blank';f.rel='noopener';row.append(f)}
+  else{
+    const t=encodeURIComponent(x.title),s1=el('a','Find free copy (Scholar)'),s2=el('a','CORE');
+    s1.href='https://scholar.google.com/scholar?q='+t;s2.href='https://core.ac.uk/search?q='+t;
+    [s1,s2].forEach(l=>{l.target='_blank';l.rel='noopener';row.append(l)});
+  }
+  a.append(row,pre);return a;
 }
 $('q').oninput=render;$('type').onchange=render;$('refresh').onclick=()=>refresh(true);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh(false)});
