@@ -115,30 +115,49 @@ pre{white-space:pre-wrap;font:inherit;font-size:.9rem;direction:ltr;text-align:l
 <main id="list"></main>
 <script>
 const API='https://eutils.ncbi.nlm.nih.gov/entrez/eutils/';
+const X=' NOT (cancer[ti] OR carcinoma[ti] OR malignan*[ti] OR tumor*[ti] OR tumour*[ti] OR neoplasm*[ti] OR metasta*[ti] OR sarcoma[ti] OR mastectomy[ti] OR Neoplasms[mh]) NOT (animals[mh] NOT humans[mh])';
+const Q=c=>'('+c+')'+X;
 const SH='(shoulder[tiab] OR "rotator cuff"[tiab] OR glenohumeral[tiab] OR scapula*[tiab])';
+const SHT='(shoulder[ti] OR "rotator cuff"[ti] OR glenohumeral[ti] OR scapula*[ti] OR subacromial[ti] OR "adhesive capsulitis"[ti] OR "frozen shoulder"[ti] OR "overhead athletes"[ti] OR "overhead athlete"[ti])';
 const INJ='(injur*[tiab] OR pain[tiab] OR rehabilitation[tiab] OR prevention[tiab])';
-const PT='("physical therapy"[tiab] OR physiotherapy[tiab] OR rehabilitation[tiab] OR exercise[tiab] OR "manual therapy"[tiab])';
+const PHY='(physiotherapy[tiab] OR "physical therapy"[tiab] OR rehabilitation[tiab] OR exercise*[tiab] OR "manual therapy"[tiab] OR "conservative treatment"[tiab] OR mobilization[tiab] OR mobilisation[tiab])';
+const ATH='(athlete*[tiab] OR sport*[tiab])';
+const OLD='(elderly[tiab] OR "older adults"[tiab] OR "older people"[tiab] OR "older patients"[tiab] OR geriatric[tiab] OR "aged 65"[tiab])';
 const TOS='"thoracic outlet syndrome"[tiab]';
 const NERVE='("suprascapular nerve"[tiab] OR "axillary nerve"[tiab] OR "long thoracic nerve"[tiab] OR "quadrilateral space"[tiab] OR "spinal accessory nerve"[tiab]) AND (entrapment[tiab] OR neuropathy[tiab] OR compression[tiab] OR palsy[tiab])';
+const FROZEN='("frozen shoulder"[tiab] OR "adhesive capsulitis"[tiab] OR "shoulder capsulitis"[tiab])';
+const IMP='("subacromial impingement"[tiab] OR "shoulder impingement"[tiab] OR "subacromial pain"[tiab] OR "rotator cuff related shoulder pain"[tiab] OR "painful arc"[tiab])';
+const RCD='("rotator cuff"[ti] AND (tear*[tiab] OR tendinopathy[tiab] OR tendinitis[tiab] OR repair[tiab]))';
 const CATS=[
-['swim','Swimming',`${SH} AND (swimmer*[tiab] OR swimming[tiab]) AND ${INJ}`,'sports'],
-['hand','Handball',`${SH} AND handball[tiab] AND ${INJ}`,'sports'],
-['base','Baseball',`${SH} AND (baseball[tiab] OR pitcher*[tiab]) AND ${INJ}`,'sports'],
-['tos','TOS',TOS,'cond'],
-['nerve','Nerve entrapment',NERVE,'cond'],
-['guide','Guidelines',`(${SH} OR ${TOS}) AND (guideline[pt] OR "practice guideline"[pt] OR "consensus development conference"[pt] OR guideline*[ti] OR consensus[ti])`,'cond'],
-['ex','Exercise therapy',`${SH} AND (exercise*[tiab] OR "resistance training"[tiab] OR strengthening[tiab]) AND (effectiveness[tiab] OR efficacy[tiab] OR randomi*[tiab] OR "systematic review"[tiab] OR trial[tiab])`,'physio'],
-['emg','Exercise EMG',`${SH} AND (electromyograph*[tiab] OR EMG[tiab] OR "muscle activity"[tiab] OR "muscle activation"[tiab]) AND (exercise*[tiab] OR rehabilitation[tiab])`,'physio'],
-['rc','Rotator cuff rehab',`"rotator cuff"[tiab] AND (rehabilitation[tiab] OR physiotherapy[tiab] OR "physical therapy"[tiab] OR exercise*[tiab] OR protocol*[tiab])`,'physio'],
-['sap','Subacromial pain',`("subacromial pain"[tiab] OR "subacromial impingement"[tiab] OR "rotator cuff related shoulder pain"[tiab] OR "shoulder impingement"[tiab]) AND (exercise*[tiab] OR physiotherapy[tiab] OR "physical therapy"[tiab] OR rehabilitation[tiab])`,'physio'],
-['mt','Manual therapy',`${SH} AND ("manual therapy"[tiab] OR mobilization[tiab] OR mobilisation[tiab] OR taping[tiab] OR "dry needling"[tiab] OR "shock wave"[tiab] OR shockwave[tiab] OR kinesio*[tiab])`,'physio'],
-['prev','Prevention & return to sport',`${SH} AND ("injury prevention"[tiab] OR "return to sport"[tiab] OR "warm-up"[tiab] OR "prevention program*"[tiab]) AND (athlete*[tiab] OR sport*[tiab])`,'physio'],
-['pt','Physio (general)',`${SH} AND ${PT} AND (athlete*[tiab] OR sport*[tiab])`,'physio']
+['swim','Swimming',Q(`${SH} AND (swimmer*[tiab] OR swimming[tiab]) AND ${INJ}`),'sports'],
+['hand','Handball',Q(`${SH} AND handball[tiab] AND ${INJ}`),'sports'],
+['volley','Volleyball',Q(`${SH} AND volleyball[tiab] AND ${INJ}`),'sports'],
+['base','Baseball',Q(`${SH} AND (baseball[tiab] OR pitcher*[tiab]) AND ${INJ}`),'sports'],
+['racket','Padel & racket sports',Q(`${SH} AND (padel[tiab] OR tennis[tiab] OR squash[tiab] OR badminton[tiab] OR "racket sports"[tiab] OR "racquet sports"[tiab]) AND ${INJ}`),'sports'],
+['cross','CrossFit',Q(`${SH} AND (crossfit[tiab] OR "functional fitness"[tiab] OR "high-intensity functional training"[tiab]) AND ${INJ}`),'sports'],
+['gym','Gym & weightlifting',Q(`${SH} AND ("bench press"[tiab] OR "overhead press"[tiab] OR "shoulder press"[tiab] OR weightlifting[tiab] OR powerlifting[tiab] OR bodybuilding[tiab] OR "weight training"[tiab] OR "resistance training"[tiab]) AND ${INJ}`),'sports'],
+['frozen','Frozen shoulder',Q(FROZEN),'cond'],
+['imp','Impingement / subacromial pain',Q(IMP),'cond'],
+['rct','Rotator cuff tears',Q(RCD),'cond'],
+['nerve','Nerve entrapment',Q(NERVE),'cond'],
+['tos','TOS',Q(TOS),'cond'],
+['older','Older adults',Q(`${SHT} AND ${OLD}`),'cond'],
+['guide','Guidelines',Q(`(${SHT} OR ${TOS}) AND (guideline[pt] OR "practice guideline"[pt] OR "consensus development conference"[pt] OR guideline*[ti] OR consensus[ti])`),'cond'],
+['pfrozen','Frozen shoulder',Q(`${FROZEN} AND ${PHY}`),'physio'],
+['pimp','Impingement & cuff',Q(`(${IMP} OR ${RCD}) AND ${PHY}`),'physio'],
+['pnerve','Nerve entrapment & TOS',Q(`((${NERVE}) OR ${TOS}) AND ${PHY}`),'physio'],
+['polder','Older adults',Q(`${SHT} AND ${OLD} AND ${PHY}`),'physio'],
+['pathl','Athletes & return to sport',Q(`${SHT} AND ${ATH} AND (${PHY} OR "injury prevention"[tiab] OR "return to sport"[tiab] OR "return to play"[tiab])`),'physio'],
+['ex','Exercise effectiveness',Q(`${SHT} AND (exercise*[tiab] OR "resistance training"[tiab] OR strengthening[tiab]) AND (effectiveness[tiab] OR efficacy[tiab] OR randomi*[tiab] OR "systematic review"[tiab] OR trial[tiab])`),'physio'],
+['emg','Exercise EMG',Q(`${SHT} AND (electromyograph*[tiab] OR EMG[tiab] OR "muscle activity"[tiab] OR "muscle activation"[tiab]) AND (exercise*[tiab] OR rehabilitation[tiab])`),'physio'],
+['mt','Manual therapy',Q(`${SHT} AND ("manual therapy"[tiab] OR mobilization[tiab] OR mobilisation[tiab] OR taping[tiab] OR "dry needling"[tiab] OR "shock wave"[tiab] OR shockwave[tiab] OR kinesio*[tiab])`),'physio']
 ];
-const GROUPS=[['sports','Sports'],['cond','Conditions'],['physio','Physio & exercise']];
-const KEY='kw-shoulder-v1',SJRKEY='kw-sjr-v1',DAY=864e5,THIS=new Date().getFullYear();
+const GROUPS=[['sports','Sports'],['cond','Conditions'],['physio','Physio role'],['all','All sections']];
+const KEY='kw-shoulder-v2',SJRKEY='kw-sjr-v1',DAY=864e5,THIS=new Date().getFullYear();
 let db={items:{},last:{},saved:{}};
 try{db=Object.assign(db,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
+// Carry over saved papers from the previous version, then drop its old (less precise) results.
+try{const o=JSON.parse(localStorage.getItem('kw-shoulder-v1')||'null');if(o){if(!Object.keys(db.saved).length)db.saved=o.saved||{};localStorage.removeItem('kw-shoulder-v1')}}catch(e){}
 let sjr={t:[],i:[]};
 try{sjr=Object.assign(sjr,JSON.parse(localStorage.getItem(SJRKEY)||'{}'))}catch(e){}
 let cur='swim',grp='sports',busy=false;
@@ -162,43 +181,74 @@ const get=(path,params)=>request(API+path+'?'+new URLSearchParams(Object.assign(
 // ---- Europe PMC (backup for PubMed) ----
 const EPMC='https://www.ebi.ac.uk/europepmc/webservices/rest/search?';
 const any=(...w)=>'('+w.map(x=>'TITLE_ABS:"'+x+'"').join(' OR ')+')';
+const tit=(...w)=>'('+w.map(x=>'TITLE:"'+x+'"').join(' OR ')+')';
+const EQ=c=>'('+c+') AND NOT '+tit('cancer','carcinoma','malignant','malignancy','tumor','tumour','neoplasm','metastasis','metastatic','sarcoma','mastectomy');
 const ESH=any('shoulder','rotator cuff','glenohumeral','scapula','scapular');
+const ESHT=tit('shoulder','rotator cuff','glenohumeral','scapula','scapular','subacromial','adhesive capsulitis','frozen shoulder','overhead athletes','overhead athlete');
 const EINJ=any('injury','injuries','pain','rehabilitation','prevention');
+const EPHY=any('physiotherapy','physical therapy','rehabilitation','exercise','exercises','manual therapy','conservative treatment','mobilization','mobilisation');
+const EATH=any('athlete','athletes','sport','sports');
+const EOLD=any('elderly','older adults','older people','older patients','geriatric');
 const ETOS=any('thoracic outlet syndrome');
-const EEX=any('exercise','exercises','exercise therapy','strengthening','resistance training');
+const ENERVE=any('suprascapular nerve','axillary nerve','long thoracic nerve','quadrilateral space','spinal accessory nerve')+' AND '+any('entrapment','neuropathy','compression','palsy');
+const EFROZEN=any('frozen shoulder','adhesive capsulitis','shoulder capsulitis');
+const EIMP=any('subacromial impingement','shoulder impingement','subacromial pain','rotator cuff related shoulder pain');
+const ERCD=tit('rotator cuff')+' AND '+any('tear','tears','tendinopathy','tendinitis','repair');
 const ALT={
-swim:ESH+' AND '+any('swimmer','swimmers','swimming')+' AND '+EINJ,
-hand:ESH+' AND '+any('handball')+' AND '+EINJ,
-base:ESH+' AND '+any('baseball','pitcher','pitchers')+' AND '+EINJ,
-tos:ETOS,
-nerve:any('suprascapular nerve','axillary nerve','long thoracic nerve','quadrilateral space','spinal accessory nerve')+' AND '+any('entrapment','neuropathy','compression','palsy'),
-pt:ESH+' AND '+any('physical therapy','physiotherapy','rehabilitation','exercise','manual therapy')+' AND '+any('athlete','athletes','sport','sports'),
-guide:'('+ESH+' OR '+ETOS+') AND (TITLE:guideline OR TITLE:guidelines OR TITLE:consensus OR PUB_TYPE:"practice guideline")',
-ex:ESH+' AND '+EEX+' AND '+any('effectiveness','efficacy','randomized','randomised','systematic review','trial'),
-emg:ESH+' AND '+any('electromyography','EMG','muscle activity','muscle activation')+' AND '+any('exercise','exercises','rehabilitation'),
-rc:any('rotator cuff')+' AND '+any('rehabilitation','physiotherapy','physical therapy','exercise','exercises','protocol'),
-sap:any('subacromial pain','subacromial impingement','rotator cuff related shoulder pain','shoulder impingement')+' AND '+any('exercise','physiotherapy','physical therapy','rehabilitation'),
-mt:ESH+' AND '+any('manual therapy','mobilization','mobilisation','taping','dry needling','shock wave','shockwave','kinesio'),
-prev:ESH+' AND '+any('injury prevention','return to sport','warm-up','prevention program')+' AND '+any('athlete','athletes','sport','sports')
+swim:EQ(ESH+' AND '+any('swimmer','swimmers','swimming')+' AND '+EINJ),
+hand:EQ(ESH+' AND '+any('handball')+' AND '+EINJ),
+volley:EQ(ESH+' AND '+any('volleyball')+' AND '+EINJ),
+base:EQ(ESH+' AND '+any('baseball','pitcher','pitchers')+' AND '+EINJ),
+racket:EQ(ESH+' AND '+any('padel','tennis','squash','badminton','racket sports','racquet sports')+' AND '+EINJ),
+cross:EQ(ESH+' AND '+any('crossfit','functional fitness','high-intensity functional training')+' AND '+EINJ),
+gym:EQ(ESH+' AND '+any('bench press','overhead press','shoulder press','weightlifting','powerlifting','bodybuilding','weight training','resistance training')+' AND '+EINJ),
+frozen:EQ(EFROZEN),imp:EQ(EIMP),rct:EQ(ERCD),nerve:EQ(ENERVE),tos:EQ(ETOS),
+older:EQ(ESHT+' AND '+EOLD),
+guide:EQ('('+ESHT+' OR '+ETOS+') AND (TITLE:guideline OR TITLE:guidelines OR TITLE:consensus OR PUB_TYPE:"practice guideline")'),
+pfrozen:EQ(EFROZEN+' AND '+EPHY),
+pimp:EQ('('+EIMP+' OR ('+ERCD+')) AND '+EPHY),
+pnerve:EQ('(('+ENERVE+') OR '+ETOS+') AND '+EPHY),
+polder:EQ(ESHT+' AND '+EOLD+' AND '+EPHY),
+pathl:EQ(ESHT+' AND '+EATH+' AND ('+EPHY+' OR '+any('injury prevention','return to sport','return to play')+')'),
+ex:EQ(ESHT+' AND '+any('exercise','exercises','exercise therapy','strengthening','resistance training')+' AND '+any('effectiveness','efficacy','randomized','randomised','systematic review','trial')),
+emg:EQ(ESHT+' AND '+any('electromyography','EMG','muscle activity','muscle activation')+' AND '+any('exercise','exercises','rehabilitation')),
+mt:EQ(ESHT+' AND '+any('manual therapy','mobilization','mobilisation','taping','dry needling','shock wave','shockwave','kinesio'))
 };
 // ---- OpenAlex (covers ScienceDirect, Springer, Wiley, T&F, SAGE ...) ----
-const HUM={swim:'shoulder swimmer injury',hand:'shoulder handball injury',base:'shoulder baseball pitcher injury',tos:'thoracic outlet syndrome',nerve:'shoulder suprascapular axillary nerve entrapment',pt:'shoulder physiotherapy athletes rehabilitation',guide:'shoulder guideline consensus',
-ex:'shoulder exercise therapy effectiveness',emg:'shoulder exercise electromyography muscle activity',rc:'rotator cuff rehabilitation exercise',sap:'subacromial pain exercise physiotherapy',mt:'shoulder manual therapy mobilization',prev:'shoulder injury prevention return to sport athletes'};
-const OS='("shoulder" OR "rotator cuff" OR "glenohumeral" OR "scapular")',OI='(injury OR injuries OR pain OR rehabilitation OR prevention)';
+const HUM={all:'shoulder injury physiotherapy athletes',swim:'shoulder swimmer injury',hand:'shoulder handball injury',volley:'shoulder volleyball injury',base:'shoulder baseball pitcher injury',racket:'shoulder padel tennis racket sports injury',cross:'shoulder crossfit injury',gym:'shoulder bench press overhead press weightlifting injury',
+frozen:'frozen shoulder adhesive capsulitis',imp:'shoulder impingement subacromial pain',rct:'rotator cuff tear tendinopathy',nerve:'shoulder suprascapular axillary nerve entrapment',tos:'thoracic outlet syndrome',older:'shoulder older adults elderly geriatric',guide:'shoulder guideline consensus',
+pfrozen:'frozen shoulder physiotherapy exercise',pimp:'shoulder impingement rotator cuff physiotherapy exercise',pnerve:'nerve entrapment thoracic outlet syndrome physiotherapy',polder:'shoulder older adults physiotherapy exercise',pathl:'shoulder athletes physiotherapy return to sport prevention',ex:'shoulder exercise therapy effectiveness',emg:'shoulder exercise electromyography muscle activity',mt:'shoulder manual therapy mobilization'};
+const oo=(...w)=>'('+w.map(x=>/\s/.test(x)?'"'+x+'"':x).join(' OR ')+')';
+const OSH=oo('shoulder','rotator cuff','glenohumeral','scapular');
+const OSHT=oo('shoulder','rotator cuff','glenohumeral','scapular','subacromial','adhesive capsulitis','frozen shoulder','overhead athletes');
+const OINJ=oo('injury','injuries','pain','rehabilitation','prevention');
+const OPHY=oo('physiotherapy','physical therapy','rehabilitation','exercise','manual therapy','conservative treatment','mobilization','mobilisation');
+const OOLD=oo('elderly','older adults','older people','older patients','geriatric');
+const OFROZEN=oo('frozen shoulder','adhesive capsulitis','shoulder capsulitis');
+const OIMP=oo('subacromial impingement','shoulder impingement','subacromial pain','rotator cuff related shoulder pain','rotator cuff tendinopathy');
+const ONERVE='('+oo('suprascapular nerve','axillary nerve','long thoracic nerve','quadrilateral space','spinal accessory nerve')+' AND '+oo('entrapment','neuropathy','compression','palsy')+')';
+// t = words that must be in the title, a = words in title or abstract
 const OAQ={
-swim:OS+' AND (swimmer OR swimmers OR swimming) AND '+OI,
-hand:OS+' AND handball AND '+OI,
-base:OS+' AND (baseball OR pitcher OR pitchers) AND '+OI,
-tos:'"thoracic outlet syndrome"',
-nerve:'("suprascapular nerve" OR "axillary nerve" OR "long thoracic nerve" OR "quadrilateral space" OR "spinal accessory nerve") AND (entrapment OR neuropathy OR compression OR palsy)',
-pt:OS+' AND ("physical therapy" OR physiotherapy OR rehabilitation OR exercise OR "manual therapy") AND (athlete OR athletes OR sport OR sports)',
-guide:'('+OS+' OR "thoracic outlet syndrome") AND (guideline OR guidelines OR consensus)',
-ex:OS+' AND (exercise OR "exercise therapy" OR strengthening OR "resistance training") AND (effectiveness OR efficacy OR randomized OR randomised OR "systematic review" OR trial)',
-emg:OS+' AND (electromyography OR EMG OR "muscle activity" OR "muscle activation") AND (exercise OR exercises OR rehabilitation)',
-rc:'"rotator cuff" AND (rehabilitation OR physiotherapy OR "physical therapy" OR exercise OR exercises OR protocol)',
-sap:'("subacromial pain" OR "subacromial impingement" OR "rotator cuff related shoulder pain" OR "shoulder impingement") AND (exercise OR physiotherapy OR "physical therapy" OR rehabilitation)',
-mt:OS+' AND ("manual therapy" OR mobilization OR mobilisation OR taping OR "dry needling" OR "shock wave" OR shockwave OR kinesio)',
-prev:OS+' AND ("injury prevention" OR "return to sport" OR "warm-up" OR "prevention program") AND (athlete OR athletes OR sport OR sports)'
+swim:{a:OSH+' AND '+oo('swimmer','swimmers','swimming')+' AND '+OINJ},
+hand:{a:OSH+' AND handball AND '+OINJ},
+volley:{a:OSH+' AND volleyball AND '+OINJ},
+base:{a:OSH+' AND '+oo('baseball','pitcher','pitchers')+' AND '+OINJ},
+racket:{a:OSH+' AND '+oo('padel','tennis','squash','badminton','racket sports','racquet sports')+' AND '+OINJ},
+cross:{a:OSH+' AND '+oo('crossfit','functional fitness','high-intensity functional training')+' AND '+OINJ},
+gym:{a:OSH+' AND '+oo('bench press','overhead press','shoulder press','weightlifting','powerlifting','bodybuilding','weight training','resistance training')+' AND '+OINJ},
+frozen:{a:OFROZEN},imp:{a:OIMP},
+rct:{t:oo('rotator cuff'),a:oo('tear','tears','tendinopathy','tendinitis','repair')},
+nerve:{a:ONERVE},tos:{a:'"thoracic outlet syndrome"'},
+older:{t:OSHT,a:OOLD},
+guide:{t:oo('shoulder','rotator cuff','glenohumeral','scapular','subacromial','thoracic outlet syndrome'),a:oo('guideline','guidelines','consensus')},
+pfrozen:{a:OFROZEN+' AND '+OPHY},
+pimp:{a:OIMP+' AND '+OPHY},
+pnerve:{a:'('+ONERVE+' OR "thoracic outlet syndrome") AND '+OPHY},
+polder:{t:OSHT,a:OOLD+' AND '+OPHY},
+pathl:{t:OSHT,a:oo('athlete','athletes','sport','sports')+' AND ('+OPHY+' OR '+oo('injury prevention','return to sport','return to play')+')'},
+ex:{t:OSHT,a:oo('exercise','exercise therapy','strengthening','resistance training')+' AND '+oo('effectiveness','efficacy','randomized','randomised','systematic review','trial')},
+emg:{t:OSHT,a:oo('electromyography','EMG','muscle activity','muscle activation')+' AND '+oo('exercise','rehabilitation')},
+mt:{t:OSHT,a:oo('manual therapy','mobilization','mobilisation','taping','dry needling','shock wave','shockwave','kinesio')}
 };
 const OA='https://api.openalex.org/works';
 const nd=x=>(x||'').replace(/^https?:\/\/(dx\.)?doi\.org\//i,'').toLowerCase();
@@ -212,6 +262,10 @@ function kind(types,title){
   if(/randomi[sz]ed controlled trial/i.test(t))return 'RCT';
   return '';
 }
+// ---- relevance guard: drop cancer / animal papers and anything unrelated to the shoulder ----
+const BAD=/cancer|carcinoma|malignan|tumou?r|neoplas|metasta|sarcoma|mastectomy|lymphoma|melanoma|\b(rats?|mice|murine|rabbits?|canine|porcine|ovine|bovine)\b/i;
+const GUARD=/shoulder|rotator cuff|glenohumeral|scapul|subacromial|capsulitis|thoracic outlet|suprascapular|axillary nerve|long thoracic|quadrilateral|spinal accessory|impingement|overhead|throw|pitch/i;
+const relevant=(x,id)=>!BAD.test(x.title||'')&&(CATS.find(c=>c[0]===id)[3]==='sports'||GUARD.test(x.title||''));
 // ---- journal quality (Q1) ----
 const norm=s=>(s||'').toLowerCase().replace(/&/g,'and').replace(/^the\s+/,'').replace(/[^a-z0-9]/g,'');
 const Q1NAMES=['British Journal of Sports Medicine','Br J Sports Med','American Journal of Sports Medicine','Am J Sports Med','Journal of Orthopaedic and Sports Physical Therapy','J Orthop Sports Phys Ther','Journal of Shoulder and Elbow Surgery','J Shoulder Elbow Surg','Sports Medicine','Sports Med','Journal of Physiotherapy','J Physiother','Physical Therapy','Phys Ther','Arthroscopy: The Journal of Arthroscopic and Related Surgery','Journal of Bone and Joint Surgery','J Bone Joint Surg Am','Clinical Orthopaedics and Related Research','Clin Orthop Relat Res','Archives of Physical Medicine and Rehabilitation','Arch Phys Med Rehabil','Scandinavian Journal of Medicine and Science in Sports','Scand J Med Sci Sports','Knee Surgery, Sports Traumatology, Arthroscopy','Knee Surg Sports Traumatol Arthrosc','Journal of Science and Medicine in Sport','J Sci Med Sport','Clinical Rehabilitation','Clin Rehabil','Medicine and Science in Sports and Exercise','Med Sci Sports Exerc','Orthopaedic Journal of Sports Medicine','Orthop J Sports Med','Clinical Biomechanics','Clin Biomech','Journal of Biomechanics','J Biomech','The Lancet','BMJ','JAMA','Cochrane Database of Systematic Reviews','Cochrane Database Syst Rev','Annals of Internal Medicine','Ann Intern Med','Pain'];
@@ -254,8 +308,14 @@ async function fromEuropePMC(id,known,o){
 }
 async function fromOpenAlex(id,known,dois,o){
   const from=o.from?o.from+'-01-01':new Date(Date.now()-3*365*DAY).toISOString().slice(0,10);
-  const filter='from_publication_date:'+from+(o.from?',to_publication_date:'+o.to+'-12-31':'')+',type:article|review';
-  const j=await(await request(OA+'?'+new URLSearchParams({search:OAQ[id],filter,sort:o.from?'cited_by_count:desc':'publication_date:desc','per-page':o.from?'75':'50',select:'id,doi,display_name,publication_date,primary_location,type,open_access,cited_by_count'}))).json();
+  const q=OAQ[id],tail='from_publication_date:'+from+(o.from?',to_publication_date:'+o.to+'-12-31':'')+',type:article|review';
+  const base={sort:o.from?'cited_by_count:desc':'publication_date:desc','per-page':o.from?'75':'50',select:'id,doi,display_name,publication_date,primary_location,type,open_access,cited_by_count'};
+  const parts=[];if(q.t)parts.push('title.search:'+q.t);if(q.a)parts.push('title_and_abstract.search:'+q.a);
+  let j;
+  try{j=await(await request(OA+'?'+new URLSearchParams(Object.assign({filter:parts.concat(tail).join(',')},base)))).json()}
+  catch(e){   // fall back to a plain relevance search if the field filters are rejected
+    j=await(await request(OA+'?'+new URLSearchParams(Object.assign({search:[q.t,q.a].filter(Boolean).map(z=>'('+z+')').join(' AND '),filter:tail},base)))).json();
+  }
   if(!j.results)throw new Error('unexpected response');
   return j.results.map(d=>{const so=(d.primary_location&&d.primary_location.source)||{};return {id:(d.id||'').split('/').pop(),src:'OpenAlex',doi:nd(d.doi),title:clean(d.display_name),journal:so.display_name||'',jn:so.display_name||'',issn:ni(so.issn||[so.issn_l]),date:d.publication_date||'',sort:(d.publication_date||'').replace(/-/g,'/'),type:kind([d.type||''],d.display_name||''),oa:(d.open_access&&d.open_access.is_oa&&d.open_access.oa_url)||'',cites:d.cited_by_count}})
     .filter(x=>x.id&&x.title&&!known.has(x.id)&&!(x.doi&&dois.has(x.doi)));
@@ -282,6 +342,7 @@ async function update(id,o={}){
   added.forEach(x=>x.doi&&dois.add(x.doi));
   try{added=added.concat(await fromOpenAlex(id,known,dois,o));ok++}catch(e3){errs.push('OpenAlex: '+e3.message)}
   if(!ok)throw new Error(errs.join(' | '));
+  added=added.filter(x=>relevant(x,id));
   try{await addAccess(added.concat(old))}catch(e){}
   old.forEach(x=>{if(Date.now()-(x.seenAt||Date.now())>3*DAY)x.isNew=false});
   added.forEach(x=>{x.seenAt=Date.now();x.isNew=!first&&!o.from});
@@ -295,7 +356,7 @@ async function update(id,o={}){
 async function refresh(force){
   if(busy)return;busy=true;
   let failed=0,why='';
-  for(const c of CATS){
+  for(const c of [...CATS].sort((a,b)=>(b[3]===grp)-(a[3]===grp))){
     if(!force&&Date.now()-(db.last[c[0]]||0)<DAY)continue;
     $('status').textContent='Updating: '+c[1];
     try{await update(c[0])}catch(e){failed++;why=e.message}
@@ -309,6 +370,7 @@ async function refresh(force){
 }
 async function loadYears(){
   if(busy)return;
+  if(cur==='all'){$('status').textContent='Open one section first, then load its years.';return}
   let from=+$('yf').value||0,to=+$('yt').value||0;
   if(!from&&!to){$('status').textContent='Choose a From year and/or a To year first.';return}
   from=from||1990;to=to||THIS;
@@ -320,27 +382,32 @@ async function loadYears(){
 }
 function el(tag,text,cls){const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;return e}
 const yearOf=x=>parseInt(((x.sort||x.date||'')+'').slice(0,4),10)||0;
+function itemsOf(id){
+  if(id!=='all')return db.items[id]||[];
+  const m=new Map();
+  CATS.forEach(c=>(db.items[c[0]]||[]).forEach(x=>{const k=x.doi||x.id,e=m.get(k);if(e)e.cats.push(c[1]);else m.set(k,Object.assign({},x,{cats:[c[1]]}))}));
+  return [...m.values()];
+}
 function render(){
   $('groups').replaceChildren(...GROUPS.map(g=>{
     const n=CATS.filter(c=>c[3]===g[0]).reduce((s,c)=>s+(db.items[c[0]]||[]).filter(x=>x.isNew).length,0);
     const b=el('button',g[1]+(n?' ('+n+')':''));b.setAttribute('aria-pressed',g[0]===grp);
-    b.onclick=()=>{grp=g[0];if(CATS.find(c=>c[0]===cur)[3]!==grp)cur=CATS.find(c=>c[3]===grp)[0];render()};return b}));
+    b.onclick=()=>{grp=g[0];if(grp==='all')cur='all';else if(cur==='all'||CATS.find(c=>c[0]===cur)[3]!==grp)cur=CATS.find(c=>c[3]===grp)[0];render()};return b}));
   $('tabs').replaceChildren(...CATS.filter(c=>c[3]===grp).map(c=>{
     const n=(db.items[c[0]]||[]).filter(x=>x.isNew).length;
     const b=el('button',c[1]+(n?' ('+n+' new)':''));b.setAttribute('aria-pressed',c[0]===cur);
     b.onclick=()=>{cur=c[0];render()};return b}));
   const f=$('type').value,q=$('q').value.trim().toLowerCase(),yf=+$('yf').value||0,yt=+$('yt').value||9999,onlyQ1=$('q1').checked;
-  let list=f==='saved'?Object.values(db.saved):(db.items[cur]||[]).filter(x=>!f||x.type===f);
+  let list=f==='saved'?Object.values(db.saved):itemsOf(cur).filter(x=>!f||x.type===f);
   list=list.filter(x=>x.title.toLowerCase().includes(q)&&yearOf(x)>=yf&&yearOf(x)<=yt&&(!onlyQ1||isQ1(x)));
   list.sort($('sort').value==='cited'?(a,b)=>(b.cites==null?-1:b.cites)-(a.cites==null?-1:a.cites):(a,b)=>(b.sort||'').localeCompare(a.sort||''));
   $('list').replaceChildren(...list.slice(0,150).map(card));
-  const direct=el('a','Open this section’s search directly on PubMed');
-  direct.href='https://pubmed.ncbi.nlm.nih.gov/?sort=date&term='+encodeURIComponent(CATS.find(c=>c[0]===cur)[2]);
-  direct.target='_blank';direct.rel='noopener';
-  const q2=encodeURIComponent(HUM[cur]),links=el('div','Also search: ','mut');
+  const cc=CATS.find(c=>c[0]===cur),q2=encodeURIComponent(HUM[cur]),links=el('div','Also search: ','mut'),pre2=[];
   [['Google Scholar','https://scholar.google.com/scholar?scisbd=1&q='+q2],['ScienceDirect','https://www.sciencedirect.com/search?qs='+q2],['Semantic Scholar','https://www.semanticscholar.org/search?sort=pub-date&q='+q2],['Europe PMC','https://europepmc.org/search?query='+q2]].forEach(([t,u],i)=>{
     const l=el('a',t);l.href=u;l.target='_blank';l.rel='noopener';links.append(i?' · ':'',l)});
-  if(f!=='saved')$('list').prepend(direct,links);
+  if(cc){const direct=el('a','Open this section’s search directly on PubMed');direct.href='https://pubmed.ncbi.nlm.nih.gov/?sort=date&term='+encodeURIComponent(cc[2]);direct.target='_blank';direct.rel='noopener';pre2.push(direct)}
+  pre2.push(links);
+  if(f!=='saved')$('list').prepend(...pre2);
   if(!list.length)$('list').append(el('p',(yf||yt<9999||onlyQ1)?'No papers match these filters yet. Press “Load papers from these years”, or relax the filters.':'No results to show yet.','mut'));
   else if(list.length>150)$('list').append(el('p','Showing the first 150 of '+list.length+'. Narrow the years or turn on the Q1 filter.','mut'));
 }
@@ -350,6 +417,7 @@ function card(x){
   if(x.type)a.append(el('span',x.type,'tag'));
   if(isQ1(x))a.append(el('span','Q1','tag q1'));
   a.append(el('span',x.src||'PubMed','tag src'));
+  if(x.cats)x.cats.slice(0,3).forEach(c=>a.append(el('span',c,'tag src')));
   if(x.oa)a.append(el('span','Free full text','tag free'));
   a.append(el('h2',x.title),el('div',(x.journal||'')+' · '+(x.date||yearOf(x))+(x.cites!=null?' · Cited by '+x.cites:''),'mut en'));
   const isPM=/^\d+$/.test(x.id),row=el('div','','row'),link=el('a',isPM?'Open in PubMed':'Open article');
