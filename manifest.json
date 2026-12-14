@@ -1,6 +1,6 @@
 {
- "name": "All About Shoulder",
- "short_name": "Shoulder",
+ "name": "ShoulderLab",
+ "short_name": "ShoulderLab",
  "start_url": "./",
  "display": "standalone",
  "background_color": "#0b7285",
