@@ -118,10 +118,13 @@ pre{white-space:pre-wrap;font:inherit;font-size:.9rem;direction:ltr;text-align:l
 </div>
 </header>
 <main id="list"></main>
-<main id="mri" hidden></main>
+<main id="mri" hidden><div class="seg" id="mriTabs"><button id="mA" aria-pressed="true">Atlas (drawings)</button><button id="mV" aria-pressed="false">My MRI scans</button></div><div id="mriAtlas"></div><div id="mriReal" hidden></div></main>
 <script src="mri.js"></script>
+<script src="viewer.js"></script>
 <script>
-function showView(v){const m=v==="mri";document.getElementById("researchBar").hidden=m;document.getElementById("list").hidden=m;document.getElementById("mri").hidden=!m;document.getElementById("vR").setAttribute("aria-pressed",!m);document.getElementById("vM").setAttribute("aria-pressed",m);if(m)KWMRI.mount(document.getElementById("mri"))}
+function showView(v){const m=v==="mri";document.getElementById("researchBar").hidden=m;document.getElementById("list").hidden=m;document.getElementById("mri").hidden=!m;document.getElementById("vR").setAttribute("aria-pressed",!m);document.getElementById("vM").setAttribute("aria-pressed",m);if(m)mriSub(document.getElementById("mV").getAttribute("aria-pressed")==="true"?"v":"a")}
+function mriSub(k){const v=k==="v";document.getElementById("mriAtlas").hidden=v;document.getElementById("mriReal").hidden=!v;document.getElementById("mA").setAttribute("aria-pressed",!v);document.getElementById("mV").setAttribute("aria-pressed",v);(v?KWVIEW:KWMRI).mount(document.getElementById(v?"mriReal":"mriAtlas"))}
+document.getElementById("mA").onclick=()=>mriSub("a");document.getElementById("mV").onclick=()=>mriSub("v");
 document.getElementById("vR").onclick=()=>showView("r");document.getElementById("vM").onclick=()=>showView("mri");
 const API='https://eutils.ncbi.nlm.nih.gov/entrez/eutils/';
 const X=' NOT (cancer[ti] OR carcinoma[ti] OR malignan*[ti] OR tumor*[ti] OR tumour*[ti] OR neoplasm*[ti] OR metasta*[ti] OR sarcoma[ti] OR mastectomy[ti] OR Neoplasms[mh]) NOT (animals[mh] NOT humans[mh])';
