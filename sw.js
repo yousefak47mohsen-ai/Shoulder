@@ -1,4 +1,4 @@
-const C='kw-v3';
+const C='kw-v4';
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(['./','index.html','manifest.json','mri.js','viewer.js','icon-192.png'])));self.skipWaiting()});
 self.addEventListener('fetch',e=>{
   if(e.request.method!=='GET'||new URL(e.request.url).origin!==location.origin)return;
