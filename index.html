@@ -28,6 +28,8 @@ h1{font-size:clamp(1.5rem,5.5vw,2.3rem);line-height:1.1;margin:10px 0 8px;font-w
 @keyframes pulse{50%{opacity:.25}}
 @media (prefers-reduced-motion:reduce){.spin,.pulse{animation:none}}
 @media (max-width:560px){.hero{flex-direction:column;text-align:left;align-items:stretch}.art{max-width:230px;align-self:center}}
+[hidden]{display:none!important}
+#views{display:flex;gap:6px;margin:8px 0}
 .mut{color:var(--mut);font-size:.85rem}
 .en{direction:ltr;text-align:left}
 nav{display:flex;gap:8px;overflow-x:auto;padding:6px 0;scrollbar-width:none}
@@ -85,6 +87,8 @@ pre{white-space:pre-wrap;font:inherit;font-size:.9rem;direction:ltr;text-align:l
 <circle class="pulse" cx="318" cy="150" r="4" fill="#fff" style="animation-delay:.8s"/>
 </svg>
 </section>
+<nav id="views" aria-label="Views"><button id="vR" aria-pressed="true">Research</button><button id="vM" aria-pressed="false">MRI atlas</button></nav>
+<div id="researchBar">
 <nav id="groups" aria-label="Topic groups"></nav>
 <nav id="tabs" aria-label="Sections"></nav>
 <div class="panel">
@@ -111,9 +115,14 @@ pre{white-space:pre-wrap;font:inherit;font-size:.9rem;direction:ltr;text-align:l
 </details>
 <div class="mut" id="status" aria-live="polite"></div>
 </div>
+</div>
 </header>
 <main id="list"></main>
+<main id="mri" hidden></main>
+<script src="mri.js"></script>
 <script>
+function showView(v){const m=v==="mri";document.getElementById("researchBar").hidden=m;document.getElementById("list").hidden=m;document.getElementById("mri").hidden=!m;document.getElementById("vR").setAttribute("aria-pressed",!m);document.getElementById("vM").setAttribute("aria-pressed",m);if(m)KWMRI.mount(document.getElementById("mri"))}
+document.getElementById("vR").onclick=()=>showView("r");document.getElementById("vM").onclick=()=>showView("mri");
 const API='https://eutils.ncbi.nlm.nih.gov/entrez/eutils/';
 const X=' NOT (cancer[ti] OR carcinoma[ti] OR malignan*[ti] OR tumor*[ti] OR tumour*[ti] OR neoplasm*[ti] OR metasta*[ti] OR sarcoma[ti] OR mastectomy[ti] OR Neoplasms[mh]) NOT (animals[mh] NOT humans[mh])';
 const Q=c=>'('+c+')'+X;
